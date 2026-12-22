@@ -134,7 +134,55 @@ def load_image(viewer, path: Path, markers: list[str] | None = None):
     return viewer.add_image(data, name=name, **kwargs)
 
 
+def quantification_candidates(mask_path: Path) -> list[Path]:
+    """Possible MCQuant tables for a segmentation mask, most likely first.
+
+    MCMICRO hands MCQuant the image as ``<image>--<method>.ome.tif`` and
+    MCQuant writes ``<image name>_<mask name>.csv``, so
+    ``segmentation/unmicst-exemplar-001/cell.ome.tif`` is quantified in
+    ``quantification/exemplar-001--unmicst_cell.csv``. The older naming
+    shown in the MCMICRO docs (``unmicst-exemplar-001_cell.csv``) is tried
+    as well.
+    """
+    mask_path = Path(mask_path)
+    seg_dir = mask_path.parent
+    if seg_dir.parent.name != 'segmentation':
+        return []
+    quant_dir = seg_dir.parent.parent / 'quantification'
+    # MCQuant strips everything after the first dot of the mask file name
+    mask = mask_path.name.split('.')[0]
+    candidates = []
+    if '-' in seg_dir.name:
+        method, image = seg_dir.name.split('-', 1)
+        candidates.append(quant_dir / f'{image}--{method}_{mask}.csv')
+    candidates.append(quant_dir / f'{seg_dir.name}_{mask}.csv')
+    return candidates
+
+
+def find_quantification(mask_path: Path) -> Path | None:
+    """Return the MCQuant table of a segmentation mask, if it exists."""
+    for table in quantification_candidates(mask_path):
+        if table.is_file():
+            return table
+    return None
+
+
+def label_features(table: pd.DataFrame) -> pd.DataFrame | None:
+    """Labels-layer features (keyed by label value) from a MCQuant table."""
+    if 'CellID' not in table.columns:
+        return None
+    features = table.copy()
+    features.insert(0, 'index', table['CellID'].astype(np.int64))
+    return features
+
+
 def load_labels(viewer, path: Path):
+    """Load a segmentation mask as a labels layer.
+
+    The matching quantification table, if found, becomes the layer
+    ``features`` so that hovering a cell shows its intensities and
+    morphology.
+    """
     path = Path(path)
     levels, axes = read_tiff(path)
     levels, axes = _squeeze_axes(levels, axes)
@@ -142,14 +190,22 @@ def load_labels(viewer, path: Path):
         levels = [lv.astype(np.int32) for lv in levels]
     multiscale = len(levels) > 1
     data = levels if multiscale else levels[0]
-    return viewer.add_labels(data, name=_stem(path), multiscale=multiscale)
+    layer = viewer.add_labels(data, name=_stem(path), multiscale=multiscale)
+    table = find_quantification(path)
+    if table is not None:
+        features = label_features(pd.read_csv(table))
+        if features is not None:
+            layer.features = features
+            layer.metadata['quantification'] = str(table)
+    return layer
 
 
 def load_table(viewer, path: Path):
     """Load a quantification table as a points layer at cell centroids.
 
-    All table columns become point ``features`` so that points can be
-    coloured by any marker from the layer controls.
+    All table columns become point ``features``: hovering a point shows its
+    values in the status bar, and *Layers > Metadata > Features table
+    widget* lists them.
     Returns ``None`` if the table has no centroid columns.
     """
     path = Path(path)

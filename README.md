@@ -75,11 +75,19 @@ a run. Double-click a file, or select several and click *Load selected*:
 | File                                                             | Loaded as                                                   |
 | ---------------------------------------------------------------- | ----------------------------------------------------------- |
 | `registration/*.ome.tif`, `probability-maps/**`, other TIFFs     | image layers, one per channel, named from `markers.csv`; pyramids are loaded lazily |
-| `segmentation/**/*.ome.tif`, `*mask*.tif`                        | labels layers                                               |
+| `segmentation/**/*.ome.tif`, `*mask*.tif`                        | labels layers; the matching MCQuant table (`quantification/<sample>--<method>_<mask>.csv`, e.g. `exemplar-001--unmicst_cell.csv`) is attached as features, matched on `CellID` |
 | `quantification/*.csv`                                           | points at `Y_centroid, X_centroid`, with all columns as features |
 | `*.yml`, `*.log`, `*.sh`, other text, CSVs without centroids     | read-only text viewer                                       |
 | `*.html` (e.g. Nextflow reports)                                 | system browser                                              |
 | anything else (e.g. `.png` thumbnails)                           | napari's built-in readers                                   |
+
+Hovering a point or a cell of a mask with an attached table shows its values
+in the status bar. *Layers → Metadata → Features table widget* lists the
+whole table. Use **Colour cells by feature** at the bottom of the Outputs tab
+to colour points or whole cells by any numeric column, for example a marker
+intensity or the area. You can choose a colormap and, by default, values are
+clipped to the 1st–99th percentile. Cells missing from the table are
+transparent, and **Reset colours** restores the original colours.
 
 ## Requirements
 

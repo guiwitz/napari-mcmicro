@@ -28,7 +28,9 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from ._loaders import file_kind, load_path
+from ._color_panel import FeatureColorPanel
+from ._coloring import numeric_features
+from ._loaders import file_kind, load_path, quantification_candidates
 from ._params import input_warnings
 from ._qt_utils import PathSelector
 from ._runner import (
@@ -137,11 +139,13 @@ class OutputBrowser(QWidget):
 
         hint = QLabel(
             'Double-click a file to load it. Images (.ome.tif) open as image '
-            'layers named after markers.csv, segmentation masks as labels, '
-            'quantification tables as points at cell centroids (columns are '
-            'available as point features); text files open in a viewer.'
+            'layers named after markers.csv; segmentation masks as labels, '
+            'with their quantification table attached; quantification tables '
+            'as points at cell centroids. Hover a cell or point to see its '
+            'values; text files open in a viewer.'
         )
         hint.setWordWrap(True)
+        self.colors = FeatureColorPanel(viewer)
 
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel('Project folder:'))
@@ -150,6 +154,7 @@ class OutputBrowser(QWidget):
         layout.addWidget(self.tree, stretch=1)
         layout.addLayout(buttons)
         layout.addWidget(hint)
+        layout.addWidget(self.colors)
 
     def set_root(self, path) -> None:
         self.root.set_path(path)
@@ -197,6 +202,24 @@ class OutputBrowser(QWidget):
             if result is None and kind == 'table':
                 # Table without centroids (e.g. markers.csv): show as text
                 TextViewer(path, self).show()
+            elif kind in ('labels', 'table') and numeric_features(result):
+                if 'quantification' in result.metadata:
+                    table = Path(result.metadata['quantification']).name
+                    _notify(
+                        f'Attached {table} to {result.name}: hover a cell to '
+                        'see its values.',
+                        error=False,
+                    )
+                self.colors.select_layer(result)
+            elif kind == 'labels' and quantification_candidates(path):
+                tried = ', '.join(
+                    p.name for p in quantification_candidates(path)
+                )
+                _notify(
+                    f'No quantification table found for {path.name} in '
+                    f'quantification/ (looked for {tried}).',
+                    error=False,
+                )
         except Exception as e:  # noqa: BLE001 - report any reader failure
             _notify(f'Could not load {path.name}: {e}')
 

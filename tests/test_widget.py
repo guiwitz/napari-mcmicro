@@ -78,3 +78,32 @@ def test_browser_root(make_napari_viewer, qtbot, tmp_path):
     proj = _make_project(tmp_path)
     widget.browser.set_root(proj)
     assert widget.browser.model.rootPath() == str(proj)
+
+
+def test_browser_attaches_table_and_selects_layer(
+    make_napari_viewer, qtbot, tmp_path
+):
+    import numpy as np
+    import pandas as pd
+    import tifffile
+
+    proj = tmp_path / 'exemplar-001'
+    seg = proj / 'segmentation' / 'unmicst-exemplar-001'
+    seg.mkdir(parents=True)
+    (proj / 'quantification').mkdir()
+    tifffile.imwrite(seg / 'cell.ome.tif', np.array([[0, 1], [2, 2]], 'int32'))
+    pd.DataFrame(
+        {'CellID': [1, 2], 'DNA': [5.0, 7.0], 'X_centroid': [1.0, 0.5],
+         'Y_centroid': [0.0, 1.0]}  # fmt: skip
+    ).to_csv(proj / 'quantification' / 'exemplar-001--unmicst_cell.csv')
+
+    viewer = make_napari_viewer()
+    widget = McmicroWidget(viewer)
+    qtbot.addWidget(widget)
+    widget.browser.load(seg / 'cell.ome.tif')
+    labels = viewer.layers['cell']
+    assert labels.features['DNA'].tolist() == [5.0, 7.0]
+    colors = widget.browser.colors
+    assert colors.current_layer() is labels
+    colors.feature_combo.setCurrentText('DNA')
+    assert labels.metadata['napari_mcmicro_color_feature'][0] == 'DNA'
