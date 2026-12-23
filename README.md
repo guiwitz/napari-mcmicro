@@ -3,7 +3,8 @@
 A [napari] plugin to run the [MCMICRO] multiplexed imaging pipeline and to
 browse and visualise its outputs.
 
-Project layout follows the [napari-plugin-template].
+> [!WARNING]
+> This plugin is experimental and may change in future releases. It is primarily developed to run MCMICRO within the [VIBE] platform of the University of Bern. Use with caution.
 
 ## Features
 
@@ -114,10 +115,10 @@ pytest
 
 ## License
 
-Distributed under the terms of the [MIT] license.
+Distributed under the terms of the [BSD] license.
 
 [napari]: https://napari.org
 [MCMICRO]: https://mcmicro.org
 [Nextflow]: https://www.nextflow.io
-[napari-plugin-template]: https://github.com/napari/napari-plugin-template
-[MIT]: http://opensource.org/licenses/MIT
+[VIBE]: https://vibe.unibe.ch
+[BSD]: https://opensource.org/licenses/BSD-3-Clause
